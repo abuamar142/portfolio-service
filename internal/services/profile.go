@@ -114,10 +114,13 @@ func (s *ProfileService) experiences(ctx context.Context) ([]models.Experience, 
 
 func (s *ProfileService) projects(ctx context.Context) ([]models.Project, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT title, description, technologies, github_url, live_url, en
-		 FROM profile.projects
-		 WHERE NOT hidden
-		 ORDER BY order_index ASC, id ASC`)
+		`SELECT p.title, p.description, p.technologies, p.github_url, p.live_url,
+		        COALESCE(story.slug, ''), p.en
+		 FROM profile.projects p
+		 LEFT JOIN blog.posts story ON story.slug = p.story AND story.published
+		       AND story.date <= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+		 WHERE NOT p.hidden
+		 ORDER BY p.order_index ASC, p.id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("listing projects: %w", err)
 	}
@@ -126,7 +129,8 @@ func (s *ProfileService) projects(ctx context.Context) ([]models.Project, error)
 	items := []models.Project{}
 	for rows.Next() {
 		var it models.Project
-		if err := rows.Scan(&it.Title, &it.Description, &it.Technologies, &it.GithubURL, &it.LiveURL, &it.EN); err != nil {
+		if err := rows.Scan(&it.Title, &it.Description, &it.Technologies, &it.GithubURL, &it.LiveURL,
+			&it.StorySlug, &it.EN); err != nil {
 			return nil, fmt.Errorf("scanning project: %w", err)
 		}
 		items = append(items, it)

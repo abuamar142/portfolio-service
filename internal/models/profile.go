@@ -65,8 +65,10 @@ type Project struct {
 	GithubURL    string   `json:"githubUrl"`
 	// LiveURL is the deployed demo. Empty means the project only has source —
 	// the UI renders a repo link and no demo CTA.
-	LiveURL string          `json:"liveUrl"`
-	EN      json.RawMessage `json:"en"`
+	LiveURL string `json:"liveUrl"`
+	// StorySlug is the blog post about the project, empty while it is not public.
+	StorySlug string          `json:"storySlug"`
+	EN        json.RawMessage `json:"en"`
 }
 
 type Education struct {
