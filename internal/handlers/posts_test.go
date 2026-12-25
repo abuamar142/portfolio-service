@@ -45,6 +45,10 @@ func TestValidatePost(t *testing.T) {
 	if msg := validatePost(valid); msg != "" {
 		t.Fatalf("valid post refused: %s", msg)
 	}
+	valid.EN = &models.PostText{}
+	if msg := validatePost(valid); msg != "" {
+		t.Fatalf("empty English version refused: %s", msg)
+	}
 	tests := map[string]func(*models.PostInput){
 		"no title":        func(p *models.PostInput) { p.Title = "" },
 		"blank body":      func(p *models.PostInput) { p.Body = " \n" },
@@ -55,6 +59,7 @@ func TestValidatePost(t *testing.T) {
 		"long slug":       func(p *models.PostInput) { p.Slug = strings.Repeat("a", 101) },
 		"impossible date": func(p *models.PostInput) { p.Date = "2026-02-30" },
 		"empty tag":       func(p *models.PostInput) { p.Tags = []string{""} },
+		"half in English": func(p *models.PostInput) { p.EN = &models.PostText{Title: "Hello"} },
 	}
 	for name, change := range tests {
 		t.Run(name, func(t *testing.T) {

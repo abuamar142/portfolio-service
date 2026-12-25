@@ -26,16 +26,29 @@ type visitStore interface {
 type VisitHandler struct {
 	store   visitStore
 	ownerID string
-	origins map[string]bool
+	origins siteOrigins
 	seen    *dailyVisitors
 }
 
 func NewVisitHandler(store visitStore, ownerID string, allowedOrigins []string) *VisitHandler {
-	origins := make(map[string]bool, len(allowedOrigins))
-	for _, origin := range allowedOrigins {
+	return &VisitHandler{store: store, ownerID: ownerID, origins: newSiteOrigins(allowedOrigins), seen: &dailyVisitors{}}
+}
+
+// siteOrigins are the sites whose visitors count.
+type siteOrigins map[string]bool
+
+func newSiteOrigins(allowed []string) siteOrigins {
+	origins := make(siteOrigins, len(allowed))
+	for _, origin := range allowed {
 		origins[origin] = true
 	}
-	return &VisitHandler{store: store, ownerID: ownerID, origins: origins, seen: &dailyVisitors{}}
+	return origins
+}
+
+// visitor reports whether a person on one of the sites sent the request.
+func (o siteOrigins) visitor(r *http.Request) bool {
+	agent := r.UserAgent()
+	return o[r.Header.Get("Origin")] && agent != "" && !bot.MatchString(agent)
 }
 
 // wib is the owner's day; Indonesia has no daylight saving time.
@@ -98,10 +111,9 @@ func (h *VisitHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	agent := r.UserAgent()
-	if h.origins[r.Header.Get("Origin")] && agent != "" && !bot.MatchString(agent) {
+	if h.origins.visitor(r) {
 		day := visitDay(time.Now())
-		isNew := h.seen.isNew(day, middleware.ClientIP(r)+"\x00"+agent)
+		isNew := h.seen.isNew(day, middleware.ClientIP(r)+"\x00"+r.UserAgent())
 		if err := h.store.Record(r.Context(), day, req, isNew); err != nil {
 			log.Printf("visits: %v", err)
 		}

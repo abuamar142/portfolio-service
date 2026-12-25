@@ -22,7 +22,7 @@ import (
 
 type postStore interface {
 	Public(ctx context.Context, today string) ([]models.Post, error)
-	All(ctx context.Context) ([]models.Post, error)
+	All(ctx context.Context) ([]models.PostWithVotes, error)
 	Create(ctx context.Context, in models.PostInput) (models.Post, error)
 	Update(ctx context.Context, id uuid.UUID, in models.PostInput) (models.Post, error)
 	Delete(ctx context.Context, id uuid.UUID) error
@@ -86,6 +86,14 @@ func validatePost(in models.PostInput) string {
 	if _, err := time.Parse(time.DateOnly, in.Date); err != nil {
 		return "date must be YYYY-MM-DD"
 	}
+	if en := in.EN; en != nil && *en != (models.PostText{}) {
+		switch {
+		case en.Title == "" || strings.TrimSpace(en.Body) == "":
+			return "the English version needs a title and a body"
+		case utf8.RuneCountInString(en.Title) > 200 || utf8.RuneCountInString(en.Excerpt) > 500:
+			return "the English title or excerpt is too long"
+		}
+	}
 	return ""
 }
 
@@ -97,6 +105,10 @@ func readPost(w http.ResponseWriter, r *http.Request) (models.PostInput, bool) {
 	}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Excerpt = strings.TrimSpace(in.Excerpt)
+	if in.EN != nil {
+		in.EN.Title = strings.TrimSpace(in.EN.Title)
+		in.EN.Excerpt = strings.TrimSpace(in.EN.Excerpt)
+	}
 	if in.Tags == nil {
 		in.Tags = []string{}
 	}
@@ -146,7 +158,7 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 // @Summary      List blog posts with drafts and scheduled ones (owner only)
 // @Tags         posts
 // @Produce      json
-// @Success      200 {array} models.Post
+// @Success      200 {array} models.PostWithVotes
 // @Router       /posts/all [get]
 func (h *PostHandler) ListAll(w http.ResponseWriter, r *http.Request) {
 	posts, err := h.store.All(r.Context())

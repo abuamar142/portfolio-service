@@ -7,6 +7,14 @@ type Post struct {
 	PostInput
 }
 
+// PostWithVotes is what the owner sees. The public list leaves the votes out:
+// the site is rebuilt whenever that list changes.
+type PostWithVotes struct {
+	Post
+	Helpful   int `json:"helpful"`
+	Unhelpful int `json:"unhelpful"`
+}
+
 // PostInput is what the owner writes. Body is Markdown, Date is YYYY-MM-DD.
 type PostInput struct {
 	Slug      string   `json:"slug"`
@@ -16,4 +24,16 @@ type PostInput struct {
 	Tags      []string `json:"tags"`
 	Date      string   `json:"date"`
 	Published bool     `json:"published"`
+	// EN is the English version. An update without it keeps the stored one.
+	EN *PostText `json:"en"`
+}
+
+type PostText struct {
+	Title   string `json:"title,omitempty"`
+	Excerpt string `json:"excerpt,omitempty"`
+	Body    string `json:"body,omitempty"`
+}
+
+type PostVoteRequest struct {
+	Helpful *bool `json:"helpful"`
 }

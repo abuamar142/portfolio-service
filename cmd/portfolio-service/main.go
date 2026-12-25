@@ -95,7 +95,9 @@ func main() {
 	profileH := handlers.NewProfileHandler(profileSvc)
 	gameH := handlers.NewGameHandler(gameManager)
 	visitH := handlers.NewVisitHandler(services.NewVisitService(pool), cfg.OwnerID, cfg.AllowedOrigins)
-	postH := handlers.NewPostHandler(services.NewPostService(pool), mediaClient, cfg.OwnerID)
+	postSvc := services.NewPostService(pool)
+	postH := handlers.NewPostHandler(postSvc, mediaClient, cfg.OwnerID)
+	voteH := handlers.NewVoteHandler(postSvc, cfg.AllowedOrigins)
 
 	r := chi.NewRouter()
 	r.Use(chimw.Logger)
@@ -125,6 +127,7 @@ func main() {
 		r.With(feedbackLimiter).Post("/feedback", feedbackH.Create)
 		visitLimiter := middleware.RateLimit(middleware.NewRateLimiter(60, time.Minute))
 		r.With(visitLimiter).Post("/visits", visitH.Create)
+		r.With(visitLimiter).Post("/posts/{slug}/votes", voteH.Create)
 
 		// Party game. Public by design — the room code is the only access
 		// control, and a code is handed out precisely so friends can join.
