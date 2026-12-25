@@ -17,7 +17,7 @@ internal/
   game/               — logika game realtime (room, player, event)
   handlers/           — HTTP handler per resource
   middleware/         — CORS, auth owner, request ID, logger
-  models/             — model GORM: achievement, feedback, link, profile, quote, snippet
+  models/             — model GORM: achievement, feedback, link, post, profile, quote, snippet
   notify/             — notifikasi Telegram
   response/           — envelope JSON standar
   services/           — business logic
@@ -33,6 +33,7 @@ Semua di bawah prefix `/api/v1`.
 | Kutipan | `GET /quotes` · `GET /quotes/tags` · `GET /quotes/{id}` · `DELETE /quotes/{id}` |
 | Tautan | `GET /links` · `GET /links/tags` · `GET /links/{id}` · `DELETE /links/{id}` |
 | Cuplikan kode | `GET /snippets` · `GET /snippets/languages` · `GET /snippets/tags` · `GET /snippets/{id}` · `DELETE /snippets/{id}` |
+| Tulisan blog | `GET /posts` (terbit dan tanggalnya sudah tiba) · `GET /posts/all` · `POST /posts` · `PUT /posts/{id}` · `DELETE /posts/{id}` (selain yang pertama: owner) |
 | Pencapaian | `GET /achievements` · `DELETE /achievements/{id}` · `DELETE /achievements/{id}/file` |
 | Feedback | `GET /feedback` · `DELETE /feedback/{id}` |
 | Pengunjung | `POST /visits` · `GET /visits` (owner; total harian, tanpa IP atau cookie) |
