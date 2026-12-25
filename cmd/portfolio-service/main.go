@@ -94,6 +94,7 @@ func main() {
 	achievementH := handlers.NewAchievementHandler(achievementSvc, cfg.OwnerID)
 	profileH := handlers.NewProfileHandler(profileSvc)
 	gameH := handlers.NewGameHandler(gameManager)
+	visitH := handlers.NewVisitHandler(services.NewVisitService(pool), cfg.OwnerID, cfg.AllowedOrigins)
 
 	r := chi.NewRouter()
 	r.Use(chimw.Logger)
@@ -120,6 +121,8 @@ func main() {
 		// reach the database or the Telegram notifier.
 		feedbackLimiter := middleware.RateLimit(middleware.NewRateLimiter(3, time.Minute))
 		r.With(feedbackLimiter).Post("/feedback", feedbackH.Create)
+		visitLimiter := middleware.RateLimit(middleware.NewRateLimiter(60, time.Minute))
+		r.With(visitLimiter).Post("/visits", visitH.Create)
 
 		// Party game. Public by design — the room code is the only access
 		// control, and a code is handed out precisely so friends can join.
@@ -155,6 +158,7 @@ func main() {
 			r.Post("/snippets", snippetH.Create)
 			r.Put("/snippets/{id}", snippetH.Update)
 			r.Delete("/snippets/{id}", snippetH.Delete)
+			r.Get("/visits", visitH.Stats)
 			r.Get("/feedback", feedbackH.List)
 			r.Patch("/feedback/{id}", feedbackH.Update)
 			r.Delete("/feedback/{id}", feedbackH.Delete)

@@ -62,7 +62,7 @@ func (l *RateLimiter) Allow(key string) bool {
 func RateLimit(l *RateLimiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !l.Allow(clientIP(r)) {
+			if !l.Allow(ClientIP(r)) {
 				response.Error(w, http.StatusTooManyRequests, "RATE_LIMITED", "too many messages, try again in a minute", "")
 				return
 			}
@@ -71,7 +71,8 @@ func RateLimit(l *RateLimiter) func(http.Handler) http.Handler {
 	}
 }
 
-func clientIP(r *http.Request) string {
+// ClientIP is the visitor address the edge reports.
+func ClientIP(r *http.Request) string {
 	if ip := r.Header.Get("CF-Connecting-IP"); ip != "" {
 		return strings.TrimSpace(ip)
 	}

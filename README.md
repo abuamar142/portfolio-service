@@ -35,6 +35,7 @@ Semua di bawah prefix `/api/v1`.
 | Cuplikan kode | `GET /snippets` · `GET /snippets/languages` · `GET /snippets/tags` · `GET /snippets/{id}` · `DELETE /snippets/{id}` |
 | Pencapaian | `GET /achievements` · `DELETE /achievements/{id}` · `DELETE /achievements/{id}/file` |
 | Feedback | `GET /feedback` · `DELETE /feedback/{id}` |
+| Pengunjung | `POST /visits` · `GET /visits` (owner; total harian, tanpa IP atau cookie) |
 | Game | `GET /game/rooms/{code}` · `GET /game/rooms/{code}/events` · `DELETE /game/rooms/{code}/players/{playerID}` |
 | Health | `GET /api/health` |
 
