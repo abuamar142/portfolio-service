@@ -28,7 +28,7 @@ func (s *ProfileService) Get(ctx context.Context) (*models.ProfileResponse, erro
 	if err := s.pool.QueryRow(ctx,
 		`SELECT fullname, nickname, title, email, phone, location,
 		        github, linkedin, instagram, whatsapp, website,
-		        about_id, about_en, bio_id, bio_en, updated_at
+		        about_id, about_en, bio_id, bio_en, en, updated_at
 		 FROM profile.personal_info
 		 WHERE id = 1`,
 	).Scan(
@@ -37,7 +37,7 @@ func (s *ProfileService) Get(ctx context.Context) (*models.ProfileResponse, erro
 		&out.PersonalInfo.Github, &out.PersonalInfo.Linkedin, &out.PersonalInfo.Instagram,
 		&out.PersonalInfo.WhatsApp, &out.PersonalInfo.Website,
 		&out.PersonalInfo.AboutID, &out.PersonalInfo.AboutEN,
-		&out.PersonalInfo.BioID, &out.PersonalInfo.BioEN,
+		&out.PersonalInfo.BioID, &out.PersonalInfo.BioEN, &out.PersonalInfo.EN,
 		&out.UpdatedAt,
 	); err != nil {
 		return nil, fmt.Errorf("loading personal info: %w", err)
@@ -92,7 +92,7 @@ func (s *ProfileService) skills(ctx context.Context) ([]models.Skill, error) {
 
 func (s *ProfileService) experiences(ctx context.Context) ([]models.Experience, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT company, position, duration, description, technologies
+		`SELECT company, position, duration, description, technologies, en
 		 FROM profile.experiences
 		 ORDER BY order_index ASC, id ASC`)
 	if err != nil {
@@ -104,7 +104,7 @@ func (s *ProfileService) experiences(ctx context.Context) ([]models.Experience, 
 	for rows.Next() {
 		var it models.Experience
 		if err := rows.Scan(&it.Company, &it.Position, &it.Duration,
-			&it.Description, &it.Technologies); err != nil {
+			&it.Description, &it.Technologies, &it.EN); err != nil {
 			return nil, fmt.Errorf("scanning experience: %w", err)
 		}
 		items = append(items, it)
@@ -114,7 +114,7 @@ func (s *ProfileService) experiences(ctx context.Context) ([]models.Experience, 
 
 func (s *ProfileService) projects(ctx context.Context) ([]models.Project, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT title, description, technologies, github_url, live_url
+		`SELECT title, description, technologies, github_url, live_url, en
 		 FROM profile.projects
 		 ORDER BY order_index ASC, id ASC`)
 	if err != nil {
@@ -125,7 +125,7 @@ func (s *ProfileService) projects(ctx context.Context) ([]models.Project, error)
 	items := []models.Project{}
 	for rows.Next() {
 		var it models.Project
-		if err := rows.Scan(&it.Title, &it.Description, &it.Technologies, &it.GithubURL, &it.LiveURL); err != nil {
+		if err := rows.Scan(&it.Title, &it.Description, &it.Technologies, &it.GithubURL, &it.LiveURL, &it.EN); err != nil {
 			return nil, fmt.Errorf("scanning project: %w", err)
 		}
 		items = append(items, it)
@@ -135,7 +135,7 @@ func (s *ProfileService) projects(ctx context.Context) ([]models.Project, error)
 
 func (s *ProfileService) education(ctx context.Context) ([]models.Education, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT institution, degree, field, duration, gpa
+		`SELECT institution, degree, field, duration, gpa, en
 		 FROM profile.education
 		 ORDER BY order_index ASC, id ASC`)
 	if err != nil {
@@ -146,7 +146,7 @@ func (s *ProfileService) education(ctx context.Context) ([]models.Education, err
 	items := []models.Education{}
 	for rows.Next() {
 		var it models.Education
-		if err := rows.Scan(&it.Institution, &it.Degree, &it.Field, &it.Duration, &it.GPA); err != nil {
+		if err := rows.Scan(&it.Institution, &it.Degree, &it.Field, &it.Duration, &it.GPA, &it.EN); err != nil {
 			return nil, fmt.Errorf("scanning education: %w", err)
 		}
 		items = append(items, it)

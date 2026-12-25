@@ -42,6 +42,24 @@ func NewAchievementService(pool *pgxpool.Pool, media *MediaClient) *AchievementS
 	return s
 }
 
+const achievementColumns = `id, title, organizer, date, type,
+	COALESCE(file_key, ''), file_name, file_size,
+	certificate_number, participant_as, description, valid_until,
+	order_index, created_at, en`
+
+// scanAchievement reads one row of achievementColumns.
+func scanAchievement(row pgx.Row) (*models.Achievement, error) {
+	var a models.Achievement
+	err := row.Scan(&a.ID, &a.Title, &a.Organizer, &a.Date, &a.Type,
+		&a.FileKey, &a.FileName, &a.FileSize,
+		&a.CertificateNumber, &a.ParticipantAs, &a.Description,
+		&a.ValidUntil, &a.OrderIndex, &a.CreatedAt, &a.EN)
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
 func (s *AchievementService) Create(ctx context.Context, req models.CreateAchievementRequest) (*models.Achievement, error) {
 	date, err := models.ParseCustomDate(req.Date)
 	if err != nil {
@@ -52,27 +70,20 @@ func (s *AchievementService) Create(ctx context.Context, req models.CreateAchiev
 		return nil, err
 	}
 
-	var a models.Achievement
-	err = s.pool.QueryRow(ctx,
+	a, err := scanAchievement(s.pool.QueryRow(ctx,
 		`INSERT INTO achievements.achievements
 			(title, organizer, date, type, certificate_number,
-			 participant_as, description, valid_until, order_index)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		 RETURNING id, title, organizer, date, type,
-		           COALESCE(file_key, ''), file_name, file_size,
-		           certificate_number, participant_as, description, valid_until,
-		           order_index, created_at`,
+			 participant_as, description, valid_until, order_index, en)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, '{}'::jsonb))
+		 RETURNING `+achievementColumns,
 		req.Title, req.Organizer, time.Time(date), req.Type,
 		req.CertificateNumber, req.ParticipantAs, req.Description, nullableTime(validUntil),
-		req.OrderIndex,
-	).Scan(&a.ID, &a.Title, &a.Organizer, &a.Date, &a.Type,
-		&a.FileKey, &a.FileName, &a.FileSize,
-		&a.CertificateNumber, &a.ParticipantAs, &a.Description,
-		&a.ValidUntil, &a.OrderIndex, &a.CreatedAt)
+		req.OrderIndex, req.EN,
+	))
 	if err != nil {
 		return nil, fmt.Errorf("creating achievement: %w", err)
 	}
-	return &a, nil
+	return a, nil
 }
 
 func (s *AchievementService) List(ctx context.Context) (*models.AchievementListResponse, error) {
@@ -84,10 +95,7 @@ func (s *AchievementService) List(ctx context.Context) (*models.AchievementListR
 	}
 
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, title, organizer, date, type,
-		        COALESCE(file_key, ''), file_name, file_size,
-		        certificate_number, participant_as, description, valid_until,
-		        order_index, created_at
+		`SELECT `+achievementColumns+`
 		 FROM achievements.achievements
 		 ORDER BY order_index ASC, created_at ASC`)
 	if err != nil {
@@ -97,14 +105,11 @@ func (s *AchievementService) List(ctx context.Context) (*models.AchievementListR
 
 	items := []models.Achievement{} // non-nil: JSON [] instead of null
 	for rows.Next() {
-		var a models.Achievement
-		if err := rows.Scan(&a.ID, &a.Title, &a.Organizer, &a.Date, &a.Type,
-			&a.FileKey, &a.FileName, &a.FileSize,
-			&a.CertificateNumber, &a.ParticipantAs,
-			&a.Description, &a.ValidUntil, &a.OrderIndex, &a.CreatedAt); err != nil {
+		a, err := scanAchievement(rows)
+		if err != nil {
 			return nil, fmt.Errorf("scanning achievement: %w", err)
 		}
-		items = append(items, a)
+		items = append(items, *a)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterating achievements: %w", err)
@@ -123,28 +128,22 @@ func (s *AchievementService) Update(ctx context.Context, id uuid.UUID, req model
 		return nil, err
 	}
 
-	var a models.Achievement
-	err = s.pool.QueryRow(ctx,
+	a, err := scanAchievement(s.pool.QueryRow(ctx,
 		`UPDATE achievements.achievements SET
 			title = $2, organizer = $3, date = $4, type = $5,
 			certificate_number = $6, participant_as = $7, description = $8,
-			valid_until = $9, order_index = $10, updated_at = NOW()
+			valid_until = $9, order_index = $10,
+			en = COALESCE($11, en), updated_at = NOW()
 		 WHERE id = $1
-		 RETURNING id, title, organizer, date, type,
-		           COALESCE(file_key, ''), file_name, file_size,
-		           certificate_number, participant_as, description, valid_until,
-		           order_index, created_at`,
+		 RETURNING `+achievementColumns,
 		id, req.Title, req.Organizer, time.Time(date), req.Type,
 		req.CertificateNumber, req.ParticipantAs, req.Description, nullableTime(validUntil),
-		req.OrderIndex,
-	).Scan(&a.ID, &a.Title, &a.Organizer, &a.Date, &a.Type,
-		&a.FileKey, &a.FileName, &a.FileSize,
-		&a.CertificateNumber, &a.ParticipantAs, &a.Description,
-		&a.ValidUntil, &a.OrderIndex, &a.CreatedAt)
+		req.OrderIndex, req.EN,
+	))
 	if err != nil {
 		return nil, err // pgx.ErrNoRows bubbles up for the handler's 404
 	}
-	return &a, nil
+	return a, nil
 }
 
 func (s *AchievementService) Delete(ctx context.Context, id uuid.UUID) error {
@@ -291,47 +290,31 @@ func (s *pgAchievementStore) currentFileKey(ctx context.Context, id uuid.UUID) (
 }
 
 func (s *pgAchievementStore) setFileMetadata(ctx context.Context, id uuid.UUID, key string, fileName *string, fileSize int64) (*models.Achievement, error) {
-	var (
-		a   models.Achievement
-		err error
-	)
 	if key == "" {
-		err = s.pool.QueryRow(ctx,
+		a, err := scanAchievement(s.pool.QueryRow(ctx,
 			`UPDATE achievements.achievements
 			 SET file_key = NULL, file_name = NULL, file_size = NULL, updated_at = NOW()
 			 WHERE id = $1
-			 RETURNING id, title, organizer, date, type,
-			           COALESCE(file_key, ''), file_name, file_size,
-			           certificate_number, participant_as, description, valid_until,
-			           order_index, created_at`,
+			 RETURNING `+achievementColumns,
 			id,
-		).Scan(&a.ID, &a.Title, &a.Organizer, &a.Date, &a.Type,
-			&a.FileKey, &a.FileName, &a.FileSize,
-			&a.CertificateNumber, &a.ParticipantAs, &a.Description,
-			&a.ValidUntil, &a.OrderIndex, &a.CreatedAt)
+		))
 		if err != nil {
 			return nil, fmt.Errorf("clearing file metadata: %w", err)
 		}
-		return &a, nil
+		return a, nil
 	}
 
-	err = s.pool.QueryRow(ctx,
+	a, err := scanAchievement(s.pool.QueryRow(ctx,
 		`UPDATE achievements.achievements
 		 SET file_key = $2, file_name = $3, file_size = $4, updated_at = NOW()
 		 WHERE id = $1
-		 RETURNING id, title, organizer, date, type,
-		           COALESCE(file_key, ''), file_name, file_size,
-		           certificate_number, participant_as, description, valid_until,
-		           order_index, created_at`,
+		 RETURNING `+achievementColumns,
 		id, key, fileName, fileSize,
-	).Scan(&a.ID, &a.Title, &a.Organizer, &a.Date, &a.Type,
-		&a.FileKey, &a.FileName, &a.FileSize,
-		&a.CertificateNumber, &a.ParticipantAs, &a.Description,
-		&a.ValidUntil, &a.OrderIndex, &a.CreatedAt)
+	))
 	if err != nil {
 		return nil, fmt.Errorf("updating file metadata: %w", err)
 	}
-	return &a, nil
+	return a, nil
 }
 
 // contentTypeToExt maps allowed content types to file extensions.

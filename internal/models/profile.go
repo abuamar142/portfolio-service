@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Profile is the portfolio's identity block plus the four ordered lists that
 // used to live in the Payload CMS (personalInfo, skills, experiences, projects,
@@ -19,24 +22,25 @@ type Profile struct {
 }
 
 // PersonalInfo mirrors profile.personal_info — a single row (id = 1).
-// about/bio carry both locales; the frontend picks by active locale, which is
-// why they are two columns rather than a translation table.
+// about/bio carry both locales as two columns. Here and in the lists below, EN
+// holds the English version of any other field, under its JSON name.
 type PersonalInfo struct {
-	Fullname  string `json:"fullname"`
-	Nickname  string `json:"nickname"`
-	Title     string `json:"title"`
-	Email     string `json:"email"`
-	Phone     string `json:"phone"`
-	Location  string `json:"location"`
-	Github    string `json:"github"`
-	Linkedin  string `json:"linkedin"`
-	Instagram string `json:"instagram"`
-	WhatsApp  string `json:"whatsApp"`
-	Website   string `json:"website"`
-	AboutID   string `json:"about_id"`
-	AboutEN   string `json:"about_en"`
-	BioID     string `json:"bio_id"`
-	BioEN     string `json:"bio_en"`
+	Fullname  string          `json:"fullname"`
+	Nickname  string          `json:"nickname"`
+	Title     string          `json:"title"`
+	Email     string          `json:"email"`
+	Phone     string          `json:"phone"`
+	Location  string          `json:"location"`
+	Github    string          `json:"github"`
+	Linkedin  string          `json:"linkedin"`
+	Instagram string          `json:"instagram"`
+	WhatsApp  string          `json:"whatsApp"`
+	Website   string          `json:"website"`
+	AboutID   string          `json:"about_id"`
+	AboutEN   string          `json:"about_en"`
+	BioID     string          `json:"bio_id"`
+	BioEN     string          `json:"bio_en"`
+	EN        json.RawMessage `json:"en"`
 }
 
 type Skill struct {
@@ -46,11 +50,12 @@ type Skill struct {
 }
 
 type Experience struct {
-	Company      string   `json:"company"`
-	Position     string   `json:"position"`
-	Duration     string   `json:"duration"`
-	Description  []string `json:"description"`
-	Technologies []string `json:"technologies"`
+	Company      string          `json:"company"`
+	Position     string          `json:"position"`
+	Duration     string          `json:"duration"`
+	Description  []string        `json:"description"`
+	Technologies []string        `json:"technologies"`
+	EN           json.RawMessage `json:"en"`
 }
 
 type Project struct {
@@ -60,15 +65,17 @@ type Project struct {
 	GithubURL    string   `json:"githubUrl"`
 	// LiveURL is the deployed demo. Empty means the project only has source —
 	// the UI renders a repo link and no demo CTA.
-	LiveURL string `json:"liveUrl"`
+	LiveURL string          `json:"liveUrl"`
+	EN      json.RawMessage `json:"en"`
 }
 
 type Education struct {
-	Institution string `json:"institution"`
-	Degree      string `json:"degree"`
-	Field       string `json:"field"`
-	Duration    string `json:"duration"`
-	GPA         string `json:"gpa"`
+	Institution string          `json:"institution"`
+	Degree      string          `json:"degree"`
+	Field       string          `json:"field"`
+	Duration    string          `json:"duration"`
+	GPA         string          `json:"gpa"`
+	EN          json.RawMessage `json:"en"`
 }
 
 // ProfileResponse is what /api/v1/profile returns. UpdatedAt lets the frontend

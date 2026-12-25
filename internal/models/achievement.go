@@ -13,32 +13,43 @@ import (
 // credential. Date fields marshal as "YYYY-MM-DD" in JSON and valid_until
 // is nullable (null when not applicable).
 type Achievement struct {
-	ID                uuid.UUID   `json:"id"`
-	Title             string      `json:"title"`
-	Organizer         string      `json:"organizer"`
-	Date              CustomDate  `json:"date"`
-	Type              string      `json:"type"`
-	FileKey           string      `json:"file_key"`
-	FileName          *string     `json:"file_name"`
-	FileSize          *int64      `json:"file_size"`
-	CertificateNumber string      `json:"certificate_number"`
-	ParticipantAs     string      `json:"participant_as"`
-	Description       string      `json:"description"`
-	ValidUntil        *CustomDate `json:"valid_until"`
-	OrderIndex        int         `json:"order_index"`
-	CreatedAt         time.Time   `json:"created_at"`
+	ID                uuid.UUID       `json:"id"`
+	Title             string          `json:"title"`
+	Organizer         string          `json:"organizer"`
+	Date              CustomDate      `json:"date"`
+	Type              string          `json:"type"`
+	FileKey           string          `json:"file_key"`
+	FileName          *string         `json:"file_name"`
+	FileSize          *int64          `json:"file_size"`
+	CertificateNumber string          `json:"certificate_number"`
+	ParticipantAs     string          `json:"participant_as"`
+	Description       string          `json:"description"`
+	ValidUntil        *CustomDate     `json:"valid_until"`
+	OrderIndex        int             `json:"order_index"`
+	CreatedAt         time.Time       `json:"created_at"`
+	EN                AchievementText `json:"en"`
+}
+
+// AchievementText is the English version of the text fields. An empty field is
+// left out, and the site then shows the Indonesian one.
+type AchievementText struct {
+	Title         string `json:"title,omitempty"`
+	Organizer     string `json:"organizer,omitempty"`
+	ParticipantAs string `json:"participant_as,omitempty"`
+	Description   string `json:"description,omitempty"`
 }
 
 type CreateAchievementRequest struct {
-	Title             string  `json:"title"`
-	Organizer         string  `json:"organizer"`
-	Date              string  `json:"date"`
-	Type              string  `json:"type"`
-	CertificateNumber string  `json:"certificate_number"`
-	ParticipantAs     string  `json:"participant_as"`
-	Description       string  `json:"description"`
-	ValidUntil        *string `json:"valid_until"`
-	OrderIndex        int     `json:"order_index"`
+	Title             string           `json:"title"`
+	Organizer         string           `json:"organizer"`
+	Date              string           `json:"date"`
+	Type              string           `json:"type"`
+	CertificateNumber string           `json:"certificate_number"`
+	ParticipantAs     string           `json:"participant_as"`
+	Description       string           `json:"description"`
+	ValidUntil        *string          `json:"valid_until"`
+	OrderIndex        int              `json:"order_index"`
+	EN                *AchievementText `json:"en"`
 }
 
 type UpdateAchievementRequest struct {
@@ -51,6 +62,8 @@ type UpdateAchievementRequest struct {
 	Description       string  `json:"description"`
 	ValidUntil        *string `json:"valid_until"`
 	OrderIndex        int     `json:"order_index"`
+	// EN is optional: without it an update keeps the stored English text.
+	EN *AchievementText `json:"en"`
 }
 
 type AchievementListResponse struct {
