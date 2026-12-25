@@ -15,7 +15,7 @@ import (
 // ErrSlugTaken means another post already has the address.
 var ErrSlugTaken = errors.New("slug is already used by another post")
 
-const postColumns = `id, slug, title, excerpt, body, tags, to_char(date, 'YYYY-MM-DD'), published, en`
+const postColumns = `id, kind, slug, title, excerpt, body, tags, to_char(date, 'YYYY-MM-DD'), published, en`
 
 const postOrder = ` ORDER BY date DESC, created_at DESC, id`
 
@@ -27,10 +27,12 @@ func NewPostService(pool *pgxpool.Pool) *PostService {
 	return &PostService{pool: pool}
 }
 
-// Public returns the posts a visitor may read on the given day, newest first.
-func (s *PostService) Public(ctx context.Context, today string) ([]models.Post, error) {
+// Public returns the posts of a kind a visitor may read on the given day, newest
+// first.
+func (s *PostService) Public(ctx context.Context, kind, today string) ([]models.Post, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+postColumns+` FROM blog.posts WHERE published AND date <= $1::text::date`+postOrder, today)
+		`SELECT `+postColumns+` FROM blog.posts
+		 WHERE kind = $1 AND published AND date <= $2::text::date`+postOrder, kind, today)
 	if err != nil {
 		return nil, fmt.Errorf("listing posts: %w", err)
 	}
@@ -121,5 +123,5 @@ func scanPost(row pgx.CollectableRow) (models.Post, error) {
 
 // postFields are the scan targets of postColumns.
 func postFields(p *models.Post) []any {
-	return []any{&p.ID, &p.Slug, &p.Title, &p.Excerpt, &p.Body, &p.Tags, &p.Date, &p.Published, &p.EN}
+	return []any{&p.ID, &p.Kind, &p.Slug, &p.Title, &p.Excerpt, &p.Body, &p.Tags, &p.Date, &p.Published, &p.EN}
 }

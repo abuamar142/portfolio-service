@@ -33,7 +33,7 @@ Semua di bawah prefix `/api/v1`.
 | Kutipan | `GET /quotes` · `GET /quotes/tags` · `GET /quotes/{id}` · `DELETE /quotes/{id}` |
 | Tautan | `GET /links` · `GET /links/tags` · `GET /links/{id}` · `DELETE /links/{id}` |
 | Cuplikan kode | `GET /snippets` · `GET /snippets/languages` · `GET /snippets/tags` · `GET /snippets/{id}` · `DELETE /snippets/{id}` |
-| Tulisan blog | `GET /posts` (terbit dan tanggalnya sudah tiba) · `GET /posts/all` · `POST /posts` · `POST /posts/images` · `PUT /posts/{id}` · `DELETE /posts/{id}` (selain yang pertama: owner) · `POST /posts/{slug}/votes` (publik, hanya jumlah) |
+| Tulisan blog | `GET /posts` dan `GET /news` (terbit dan tanggalnya sudah tiba) · `GET /posts/all` · `POST /posts` · `POST /posts/images` · `PUT /posts/{id}` · `DELETE /posts/{id}` (selain yang pertama: owner) · `POST /posts/{slug}/votes` (publik, hanya jumlah) |
 | Pencapaian | `GET /achievements` · `DELETE /achievements/{id}` · `DELETE /achievements/{id}/file` |
 | Feedback | `GET /feedback` · `DELETE /feedback/{id}` |
 | Pengunjung | `POST /visits` · `GET /visits` (owner; total harian, tanpa IP atau cookie) |

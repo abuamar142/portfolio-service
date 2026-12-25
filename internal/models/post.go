@@ -2,8 +2,15 @@ package models
 
 import "github.com/google/uuid"
 
+const (
+	PostArticle = "article"
+	PostNews    = "news"
+)
+
 type Post struct {
 	ID uuid.UUID `json:"id"`
+	// Kind is PostArticle for a blog post and PostNews for a daily digest.
+	Kind string `json:"kind"`
 	PostInput
 }
 

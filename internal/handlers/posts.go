@@ -21,7 +21,7 @@ import (
 )
 
 type postStore interface {
-	Public(ctx context.Context, today string) ([]models.Post, error)
+	Public(ctx context.Context, kind, today string) ([]models.Post, error)
 	All(ctx context.Context) ([]models.PostWithVotes, error)
 	Create(ctx context.Context, in models.PostInput) (models.Post, error)
 	Update(ctx context.Context, id uuid.UUID, in models.PostInput) (models.Post, error)
@@ -146,7 +146,22 @@ func postError(w http.ResponseWriter, err error) {
 // @Success      200 {array} models.Post
 // @Router       /posts [get]
 func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
-	posts, err := h.store.Public(r.Context(), visitDay(time.Now()))
+	h.list(w, r, models.PostArticle)
+}
+
+// ListNews godoc
+// @Summary      List daily news digests
+// @Description  Published digests, newest first, with their Markdown
+// @Tags         posts
+// @Produce      json
+// @Success      200 {array} models.Post
+// @Router       /news [get]
+func (h *PostHandler) ListNews(w http.ResponseWriter, r *http.Request) {
+	h.list(w, r, models.PostNews)
+}
+
+func (h *PostHandler) list(w http.ResponseWriter, r *http.Request, kind string) {
+	posts, err := h.store.Public(r.Context(), kind, visitDay(time.Now()))
 	if err != nil {
 		postError(w, err)
 		return
@@ -155,7 +170,7 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListAll godoc
-// @Summary      List blog posts with drafts and scheduled ones (owner only)
+// @Summary      List blog posts and digests with drafts and scheduled ones (owner only)
 // @Tags         posts
 // @Produce      json
 // @Success      200 {array} models.PostWithVotes

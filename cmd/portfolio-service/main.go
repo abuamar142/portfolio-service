@@ -116,6 +116,7 @@ func main() {
 		r.Get("/links/tags", linkH.ListTags)
 		r.Get("/links/{id}", linkH.GetByID)
 		r.Get("/posts", postH.List)
+		r.Get("/news", postH.ListNews)
 		r.Get("/snippets", snippetH.List)
 		r.Get("/snippets/tags", snippetH.ListTags)
 		r.Get("/snippets/languages", snippetH.ListLanguages)
