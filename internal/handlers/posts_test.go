@@ -32,7 +32,7 @@ func TestPostOwnerOnly(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			ok := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-			NewPostHandler(nil, tt.ownerID).OwnerOnly(ok).ServeHTTP(w, r)
+			NewPostHandler(nil, nil, tt.ownerID).OwnerOnly(ok).ServeHTTP(w, r)
 			if w.Code != tt.want {
 				t.Fatalf("status = %d, want %d", w.Code, tt.want)
 			}
@@ -62,6 +62,46 @@ func TestValidatePost(t *testing.T) {
 			change(&post)
 			if validatePost(post) == "" {
 				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+type fakeImages struct{ resource, token string }
+
+func (f *fakeImages) Upload(_ context.Context, token, resource, _, _ string, _ []byte) (string, string, error) {
+	f.token, f.resource = token, resource
+	return "https://files.example/posts/x.png", "posts/x.png", nil
+}
+
+func TestPostUploadImage(t *testing.T) {
+	png := "\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 32)
+	tests := map[string]struct {
+		body string
+		want int
+	}{
+		"png":                    {png, http.StatusCreated},
+		"script called an image": {"<svg onload=alert(1)>", http.StatusUnsupportedMediaType},
+		"pdf":                    {"%PDF-1.7", http.StatusUnsupportedMediaType},
+		"empty":                  {"", http.StatusUnsupportedMediaType},
+		"too large":              {png + strings.Repeat("x", maxImageBytes), http.StatusRequestEntityTooLarge},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			images := &fakeImages{}
+			r := httptest.NewRequest(http.MethodPost, "/api/v1/posts/images", strings.NewReader(tt.body))
+			r.Header.Set("Authorization", "Bearer the-token")
+			r.Header.Set("Content-Type", "image/png")
+			w := httptest.NewRecorder()
+			NewPostHandler(nil, images, "").UploadImage(w, r)
+			if w.Code != tt.want {
+				t.Fatalf("status = %d, want %d", w.Code, tt.want)
+			}
+			if stored := images.resource != ""; stored != (tt.want == http.StatusCreated) {
+				t.Fatalf("stored = %v", stored)
+			}
+			if tt.want == http.StatusCreated && (images.token != "the-token" || !strings.Contains(w.Body.String(), "files.example")) {
+				t.Fatalf("token %q, body %s", images.token, w.Body)
 			}
 		})
 	}

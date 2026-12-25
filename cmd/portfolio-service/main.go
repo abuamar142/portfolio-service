@@ -95,7 +95,7 @@ func main() {
 	profileH := handlers.NewProfileHandler(profileSvc)
 	gameH := handlers.NewGameHandler(gameManager)
 	visitH := handlers.NewVisitHandler(services.NewVisitService(pool), cfg.OwnerID, cfg.AllowedOrigins)
-	postH := handlers.NewPostHandler(services.NewPostService(pool), cfg.OwnerID)
+	postH := handlers.NewPostHandler(services.NewPostService(pool), mediaClient, cfg.OwnerID)
 
 	r := chi.NewRouter()
 	r.Use(chimw.Logger)
@@ -164,6 +164,7 @@ func main() {
 				r.Use(postH.OwnerOnly)
 				r.Get("/posts/all", postH.ListAll)
 				r.Post("/posts", postH.Create)
+				r.Post("/posts/images", postH.UploadImage)
 				r.Put("/posts/{id}", postH.Update)
 				r.Delete("/posts/{id}", postH.Delete)
 			})

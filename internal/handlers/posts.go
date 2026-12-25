@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -27,13 +28,18 @@ type postStore interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 
+type imageStore interface {
+	Upload(ctx context.Context, token, resource, id, field string, body []byte) (publicURL, key string, err error)
+}
+
 type PostHandler struct {
 	store   postStore
+	images  imageStore
 	ownerID string
 }
 
-func NewPostHandler(store postStore, ownerID string) *PostHandler {
-	return &PostHandler{store: store, ownerID: ownerID}
+func NewPostHandler(store postStore, images imageStore, ownerID string) *PostHandler {
+	return &PostHandler{store: store, images: images, ownerID: ownerID}
 }
 
 // OwnerOnly guards every route but the public list. The site renders a post's
@@ -198,6 +204,42 @@ func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, http.StatusOK, "post updated", post)
+}
+
+// maxImageBytes leaves room above what the editor sends: it shrinks images to
+// under 1 MB first.
+const maxImageBytes = 5 << 20
+
+// UploadImage godoc
+// @Summary      Upload an image for a blog post (owner only)
+// @Description  Raw PNG, JPEG or WebP bytes. Not tied to a post, which may not be saved yet.
+// @Tags         posts
+// @Accept       image/png,image/jpeg,image/webp
+// @Produce      json
+// @Success      201 {object} map[string]string "url"
+// @Failure      413 {object} response.Response
+// @Failure      415 {object} response.Response
+// @Failure      503 {object} response.Response
+// @Router       /posts/images [post]
+func (h *PostHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageBytes))
+	if err != nil {
+		response.Error(w, http.StatusRequestEntityTooLarge, "FILE_TOO_LARGE", "image must be 5 MB or smaller", "")
+		return
+	}
+	// The bytes decide, not the header; media-service also takes PDF and SVG.
+	switch http.DetectContentType(body) {
+	case "image/png", "image/jpeg", "image/webp":
+	default:
+		response.Error(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_TYPE", "image must be PNG, JPEG or WebP", "")
+		return
+	}
+	url, _, err := h.images.Upload(r.Context(), bearerToken(r), "posts", uuid.NewString(), "image", body)
+	if err != nil {
+		writeFileError(w, "upload", err)
+		return
+	}
+	response.JSON(w, http.StatusCreated, "image uploaded", map[string]string{"url": url})
 }
 
 // Delete godoc
