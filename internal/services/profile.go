@@ -116,6 +116,7 @@ func (s *ProfileService) projects(ctx context.Context) ([]models.Project, error)
 	rows, err := s.pool.Query(ctx,
 		`SELECT title, description, technologies, github_url, live_url, en
 		 FROM profile.projects
+		 WHERE NOT hidden
 		 ORDER BY order_index ASC, id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("listing projects: %w", err)
