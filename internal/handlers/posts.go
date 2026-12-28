@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,7 +22,7 @@ import (
 )
 
 type postStore interface {
-	Public(ctx context.Context, kind, today string) ([]models.Post, error)
+	Public(ctx context.Context, kind, today string, page models.PostPage) ([]models.Post, error)
 	All(ctx context.Context) ([]models.PostWithVotes, error)
 	Create(ctx context.Context, in models.PostInput) (models.Post, error)
 	Update(ctx context.Context, id uuid.UUID, in models.PostInput) (models.Post, error)
@@ -146,22 +147,43 @@ func postError(w http.ResponseWriter, err error) {
 // @Success      200 {array} models.Post
 // @Router       /posts [get]
 func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
-	h.list(w, r, models.PostArticle)
+	h.list(w, r, models.PostArticle, models.PostPage{})
 }
+
+const maxNewsLimit = 100
 
 // ListNews godoc
 // @Summary      List daily news digests
-// @Description  Published digests, newest first, with their Markdown
+// @Description  Published digests, newest first, with their Markdown. All of them without a limit.
 // @Tags         posts
 // @Produce      json
+// @Param        before query string false "Only digests older than this day (YYYY-MM-DD)"
+// @Param        limit  query int    false "At most this many, 1 to 100"
 // @Success      200 {array} models.Post
+// @Failure      400 {object} response.Response
 // @Router       /news [get]
 func (h *PostHandler) ListNews(w http.ResponseWriter, r *http.Request) {
-	h.list(w, r, models.PostNews)
+	query := r.URL.Query()
+	page := models.PostPage{Before: query.Get("before")}
+	if page.Before != "" {
+		if _, err := time.Parse(time.DateOnly, page.Before); err != nil {
+			response.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "before must be YYYY-MM-DD", "")
+			return
+		}
+	}
+	if limit := query.Get("limit"); limit != "" {
+		n, err := strconv.Atoi(limit)
+		if err != nil || n < 1 || n > maxNewsLimit {
+			response.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "limit must be 1 to 100", "")
+			return
+		}
+		page.Limit = n
+	}
+	h.list(w, r, models.PostNews, page)
 }
 
-func (h *PostHandler) list(w http.ResponseWriter, r *http.Request, kind string) {
-	posts, err := h.store.Public(r.Context(), kind, visitDay(time.Now()))
+func (h *PostHandler) list(w http.ResponseWriter, r *http.Request, kind string, page models.PostPage) {
+	posts, err := h.store.Public(r.Context(), kind, visitDay(time.Now()), page)
 	if err != nil {
 		postError(w, err)
 		return

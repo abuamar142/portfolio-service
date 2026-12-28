@@ -72,6 +72,47 @@ func TestValidatePost(t *testing.T) {
 	}
 }
 
+type fakePosts struct {
+	postStore
+	page *models.PostPage
+}
+
+func (f *fakePosts) Public(_ context.Context, _, _ string, page models.PostPage) ([]models.Post, error) {
+	f.page = &page
+	return []models.Post{}, nil
+}
+
+func TestListNewsPage(t *testing.T) {
+	tests := map[string]struct {
+		query string
+		want  *models.PostPage // nil: refused
+	}{
+		"everything":      {"", &models.PostPage{}},
+		"latest":          {"?limit=8", &models.PostPage{Limit: 8}},
+		"older":           {"?before=2026-12-21&limit=7", &models.PostPage{Before: "2026-12-21", Limit: 7}},
+		"impossible date": {"?before=2026-13-01", nil},
+		"zero":            {"?limit=0", nil},
+		"too many":        {"?limit=101", nil},
+		"not a number":    {"?limit=x", nil},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			store := &fakePosts{}
+			w := httptest.NewRecorder()
+			NewPostHandler(store, nil, "").ListNews(w, httptest.NewRequest(http.MethodGet, "/api/v1/news"+tt.query, nil))
+			if tt.want == nil {
+				if w.Code != http.StatusBadRequest || store.page != nil {
+					t.Fatalf("status = %d, asked the store for %+v", w.Code, store.page)
+				}
+				return
+			}
+			if w.Code != http.StatusOK || store.page == nil || *store.page != *tt.want {
+				t.Fatalf("status = %d, page = %+v, want %+v", w.Code, store.page, *tt.want)
+			}
+		})
+	}
+}
+
 type fakeImages struct{ resource, token string }
 
 func (f *fakeImages) Upload(_ context.Context, token, resource, _, _ string, _ []byte) (string, string, error) {

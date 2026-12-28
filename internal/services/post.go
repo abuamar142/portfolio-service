@@ -29,10 +29,12 @@ func NewPostService(pool *pgxpool.Pool) *PostService {
 
 // Public returns the posts of a kind a visitor may read on the given day, newest
 // first.
-func (s *PostService) Public(ctx context.Context, kind, today string) ([]models.Post, error) {
+func (s *PostService) Public(ctx context.Context, kind, today string, page models.PostPage) ([]models.Post, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+postColumns+` FROM blog.posts
-		 WHERE kind = $1 AND published AND date <= $2::text::date`+postOrder, kind, today)
+		 WHERE kind = $1 AND published AND date <= $2::text::date
+		   AND date < COALESCE(NULLIF($3::text, '')::date, 'infinity')`+postOrder+`
+		 LIMIT NULLIF($4::int, 0)`, kind, today, page.Before, page.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("listing posts: %w", err)
 	}
